@@ -47,14 +47,18 @@ Linux + Docker**. Runs fully offline after first boot.
 ```bash
 git clone git@github.com:terrafu-dude/local-hermes.git && cd local-hermes
 cp .env.example .env              # optionally set HF_TOKEN / VNC_PASSWORD
-docker compose up -d --build      # hermes image already carries the VNC desktop
+./up.sh                           # ONE command: provisions the host bot-screen
+                                  # VNC desktop (first run asks sudo once), then
+                                  # `docker compose up -d --build`
 curl -s http://localhost:8000/v1/models     # → qwen27-q4 (served on-device)
 docker compose exec hermes hermes chat -q "Hi, in one short sentence."   # agent answers via Gufo
 ```
 
-> **Zero host setup.** The Hermes Desktop app's **bot screen** is a VNC desktop
-> that is **baked into the hermes image** (TigerVNC + XFCE) and started inside
-> the container — nothing is installed on your machine, no sudo needed.
+> **Use `./up.sh`, not a bare `docker compose up`.** The Hermes Desktop app's
+> **bot screen** needs a real desktop on the machine, and Docker containers
+> can't install host packages — so `up.sh` is the baked-in hook: it installs the
+> host VNC + XFCE packages once (one sudo prompt), starts a headless VNC desktop
+> (port 5901), then runs `docker compose up -d --build`.
 
 Everything after the first boot is **fully offline**.
 
@@ -94,19 +98,17 @@ docker compose up -d hermes               # re-apply the env
 ### Bot screen (vision of the agent's desktop)
 
 The Desktop app can show a **bot screen** — a live VNC view of a virtual desktop
-the agent acts on. That desktop is **baked into the hermes image** (TigerVNC +
-XFCE) and started inside the container by `start-with-desktop.sh`, which runs
-the vncserver as the same `hermes` user as the gateway (so `computer_use` can
-attach to the display), then launches `gateway run`. Nothing is installed on the
-host and no sudo is involved.
+the agent acts on. That desktop lives on the **host** (a headless XFCE session),
+not in Docker (a container can't install host packages). `scripts/up.sh`
+provisions it automatically as part of `./up.sh`:
 
-- VNC: **`vnc://localhost:5901`** (display `:1`, 1440×900) · password = `VNC_PASSWORD` (`.env`, default `hermes`).
-- The desktop is a `docker compose up` side effect of the hermes service — no extra container.
+- installs the host VNC + XFCE packages (once — this is the one sudo prompt),
+- sets a VNC password (`VNC_PASSWORD` in `.env`, default `hermes`),
+- starts a host VNC desktop on `vnc://localhost:5901` (display `:1`, 1440×900).
 
-In the Desktop app, point the bot screen at **`vnc://localhost:5901`** with that
-password. To drive it from the agent, enable Computer Use
-(`hermes computer-use install` or `hermes tools` → Computer Use); it attaches to
-the same `:1` display.
+In the Desktop app, connect/point the bot screen at **`vnc://localhost:5901`**
+with that password. Verify the desktop is up with
+`pgrep -u "$USER" -f "Xvnc.*:1"`.
 
 ## Voice (fully local, free)
 
