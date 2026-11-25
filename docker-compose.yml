@@ -177,6 +177,7 @@ services:
     ports:
       - "8642:8642"     # gateway OpenAI-compatible API / health
       - "9120:9119"     # local web dashboard (distinct host port)
+      - "5901:5901"     # VNC desktop (Xfce) inside the container, reachable at localhost:5901
     depends_on:
       - gufo
     networks:

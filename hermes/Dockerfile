@@ -30,6 +30,22 @@ RUN /opt/hermes/.venv/bin/python -m ensurepip && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends espeak-ng && \
     rm -rf /var/lib/apt/lists/*
 
+# ── VNC + Xfce desktop (a "screen" you can VNC into) ──────────────────
+# tigervnc-standalone-server provides vncserver/Xvnc; the xfce4-* deps give a
+# minimal panel/window-manager/desktop/settings/terminal, + X11 tls + xauth.
+# Xfce's full desktop is heavy; --no-install-recommends keeps it lean. A desktop
+# is started per session with `vncserver :N` (as the hermes user), then driven
+# over the exposed VNC port — cheap on the idle Strix Halo box.
+RUN DEBIAN_FRONTEND=noninteractive apt-get update -qq && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+        tigervnc-standalone-server \
+        tigervnc-tools \
+        xfce4-panel xfwm4 xfdesktop4 xfce4-settings xfce4-terminal \
+        xfce4-session \
+        dbus-x11 x11-xserver-utils x11-utils x11-xkb-utils xauth \
+        fonts-dejavu-core && \
+    rm -rf /var/lib/apt/lists/*
+
 # ── Stable local gateway (dashboard + API) ────────────────────────────
 # The image's /etc/cont-init.d/02-reconcile-profiles honors gateway_state
 # "running" by auto-starting a SECOND s6-supervised `gateway ... --replace`
@@ -37,3 +53,14 @@ RUN /opt/hermes/.venv/bin/python -m ensurepip && \
 # Removing it lets `command: gateway run` (NO_SUPERVISE) be the ONE gateway,
 # so the dashboard/API are served continuously instead of crash-looping.
 RUN rm -f /etc/cont-init.d/02-reconcile-profiles
+
+# ── Bake the VNC desktop into the /opt/data seed ─────────────────────
+# So a freshly-seeded hermes_data volume comes up with a ready screen and NO
+# post-create setup. A live volume shadows image files, so this never stomps
+# a user's running VNC config; it only seeds brand-new volumes. The VNC
+# password is baked for this local dev image (== is not a security boundary).
+RUN mkdir -p /opt/data/.config/tigervnc && \
+    printf 'localhermes\n' | /usr/bin/vncpasswd -f > /opt/data/.config/tigervnc/passwd && \
+    printf '#!/bin/sh\nunset SESSION_MANAGER\nunset DBUS_SESSION_BUS_ADDRESS\nexec dbus-launch --exit-with-session startxfce4\n' > /opt/data/.config/tigervnc/xstartup && \
+    chmod +x /opt/data/.config/tigervnc/xstartup && \
+    chown -R hermes:hermes /opt/data/.config/tigervnc
