@@ -1,7 +1,7 @@
 {
   "name": "services",
   "label": "Services",
-  "description": "Launchpad for the local stack: ComfyUI, Ollama WebUI, Piper TTS, Hermes.",
+  "description": "Launchpad for the local stack: Gufo (OpenAI API), Open WebUI, Hermes.",
   "icon": "Globe",
   "version": "1.0.0",
   "tab": { "path": "/services", "position": "end" },

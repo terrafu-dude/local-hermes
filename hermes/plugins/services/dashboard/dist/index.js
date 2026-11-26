@@ -9,10 +9,9 @@
   var h = React.createElement;
 
   var SERVICES = [
-    { label: "ComfyUI",     url: "http://localhost:8188", desc: "FLUX.1-schnell image generation" },
-    { label: "Ollama WebUI",url: "http://localhost:3000", desc: "Chat with the local LLM (qwen3.8-27b)" },
-    { label: "Hermes",      url: "http://localhost:9120", desc: "This dashboard" },
-    { label: "Piper TTS",   url: "http://localhost:5000", desc: "Local neural speech" }
+    { label: "Gufo \u00b7 OpenAI API", url: "http://localhost:8000", desc: "Qwen3.8-27B local OpenAI-compatible endpoint" },
+    { label: "Open WebUI",   url: "http://localhost:3000", desc: "Chat with the local LLM (qwen3.8-27b)" },
+    { label: "Hermes",       url: "http://localhost:9120", desc: "This dashboard" }
   ];
 
   function Services() {
