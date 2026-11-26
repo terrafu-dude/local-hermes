@@ -51,9 +51,9 @@ services:
       - --dflash-model
       - /home/gufo/.local/share/gufo/models/qwen27-q4/Qwen3.8-27B-DFlash2-Q4_K_M.gguf
       - --sessions
-      - "3"                   # max @128K: 3×10.7 GB = 32 GB ≤ 42.2 GB device budget (4+ won't load)
+      - "6"                   # Q4_K_XL @64K: 6×6.7GiB KV = 40.2 GiB ≤ 42.2 GiB device mem (peak agg ~54 t/s)
       - --context
-      - "131072"               # 128K window (Hermes floor 64K; model native caps ~131072)
+      - "65536"               # 64K window (Hermes floor 64K; best throughput @ this size)
       - --host
       - 0.0.0.0
       - --port

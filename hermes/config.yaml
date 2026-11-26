@@ -5,20 +5,20 @@
 
 model:
   provider: custom
-  model: qwen27-q4            # Gufo-served Qwen3.8-27B (Q4_K_XL, 262K native ctx)
+  model: qwen27-q4            # Gufo-served Qwen3.8-27B (Q4_K_XL + DFlash2) @ --context 65536
   base_url: http://gufo:8080/v1
   api_key: "none"             # local server doesn't validate it, but the header is sent
 
 # Gufo serves ONE model for subagent/delegated tasks too (already resident),
-# so delegation stays on the same endpoint and clears the 64K context floor.
-# Match max_concurrent_children to Gufo's --sessions: the gateway/desktop uses a
-# slot, the main chat another, so with 3 sessions you have ~1 free for a child.
-# Raise it (toward 4) if you run Gufo at 64K/6-session instead.
+# so delegation stays on the same endpoint and clears the 64K context floor
+# (qwen27-q4 is now served at --context 65536).
+# Match max_concurrent_children to Gufo's --sessions (now 6): the gateway/desktop
+# uses a slot, the main chat another, so 6 sessions leaves ~4 free for children.
 delegation:
   model: qwen27-q4
   base_url: http://gufo:8080/v1
   api_key: "none"
-  max_concurrent_children: 1
+  max_concurrent_children: 4
 
 # Web-dashboard plugins (dashboard-only "services" tab + installed skills):
 plugins:

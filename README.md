@@ -23,8 +23,8 @@ Linux + Docker**. Runs fully offline after first boot.
 │  │   ├─ Qwen3.8-27B   ├─ /opt/data (config,             │  │
 │  │  │  UD-Q4_K_XL      │   sessions, skills, hf-cache)  │  │
 │  │   └─ DFlash2 draft  ├─ /work (host-workspace)        │  │
-│  │     128K ctx        └─ →http://gufo:8080/v1          │  │
-│  │     3 sessions       └─ voice: faster-whisper + piper│  │
+│  │     64K ctx         └─ →http://gufo:8080/v1          │  │
+│  │     6 sessions      └─ voice: faster-whisper + piper│  │
 │  └────────────────────┴──────────────────────────────────┘  │
 │           ▲              local-hub :8080 (services portal) │
 │   OpenAI API :8000 · web dashboard :9120 · Open WebUI :3000│
@@ -157,14 +157,54 @@ weights are resident. So **context and concurrency trade off**:
 | **128K** | **3** | ~32 GB |
 | 128K | 4+ | won't load (> 42 GB) |
 
-Set it with Gufo's `--context` / `--sessions` in `docker-compose.yml` (e.g.
-`--context 131072 --sessions 3`), then `docker compose up -d gufo`. Hermes
+Set it with Gufo's `--context` / `--sessions` in `docker-compose.yml` (this
+repo ships **`--context 65536 --sessions 6`**, the measured throughput sweet
+spot — see Benchmarks below), then `docker compose up -d gufo`. Hermes
 needs ≥64K and auto-compacts within whatever window it's given.
 
 > Note: `vram=0` / the "61 GB pool" is the iGPU's **GTT window** — a flat
 > ~50% carve-out of the 122 GB. The other ~61 GB is plain system RAM the GPU
 > can't see. To grow the GPU pool you'd raise the iGPU memory allocation in
 > BIOS (or via `amdgpu.gttsize`), trading system RAM for GTT.
+
+## Benchmark — Qwen3.8-27B Q4_K_XL + DFlash2 (measured on this unit)
+
+100% local on Radeon 8060S (`gfx1151`), 122 GB RAM, in the shipped compose
+stack. Generations are 192 tokens each; context = 64K.
+
+**Q4_K_XL — loads 6 sessions max at 64K** (6 × 6.7 GiB KV = 40.2 GiB ≤ 42.2 GiB device mem)
+
+| Concurrent requests | Aggregate tokens/s |
+|---|---|
+| 1 | 32.4 |
+| 2 | 50.7 |
+| 3 | 47.0 |
+| 4 | 53.8 |
+| 5 | 54.2 |
+| 6 | 51.7 |
+
+**Q8_K_XL — loads 4 sessions max at 64K** (higher quality, ~1.6× slower)
+
+| Concurrent requests | Aggregate tokens/s |
+|---|---|
+| 1 | 19.8 |
+| 2 | 36.1 |
+| 3 | 43.7 |
+| 4 | 42.5 |
+
+Single-user decode at 128K is ~26 tok/s; at 64K it rises to ~32 tok/s and the
+aggregate peaks ~51–54. 64K/6 is the server's throughput sweet spot, which is
+why it's the shipped default.
+
+#### Model weights & attributions
+
+- **Qwen3.8-27B** — base model by the Qwen team (Apache-style / see its model card).
+- **GGUF quantizations (`UD-Q4_K_XL`, `UD-Q8_K_XL`)** — [Unsloth](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF).
+- **DFlash2 speculative drafter (`Q4_K_M`)** — [z-lab](https://huggingface.co/z-lab/Qwen3.8-27B-DFlash2-GGUF).
+- **Engine** — [Gufo](https://github.com/gufo-org/gufo), the Strix Halo–native ROCm/HIP server.
+
+> Weights are downloaded from Hugging Face at first boot and are **not bundled**
+> with this repository; they keep their upstream licensors' terms.
 
 ## Screenshots (highlight reel)
 
