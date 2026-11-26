@@ -64,3 +64,14 @@ RUN mkdir -p /opt/data/.config/tigervnc && \
     printf '#!/bin/sh\nunset SESSION_MANAGER\nunset DBUS_SESSION_BUS_ADDRESS\nexec dbus-launch --exit-with-session startxfce4\n' > /opt/data/.config/tigervnc/xstartup && \
     chmod +x /opt/data/.config/tigervnc/xstartup && \
     chown -R hermes:hermes /opt/data/.config/tigervnc
+
+# ── Auto-start the VNC desktop as HERMES (uid 1000), not root ──────
+# An s6-overlay longrun: Xvnc + a full Xfce session boot with the container so
+# the desktop preview is always alive, and runs via s6-setuidgid hermes so its
+# identity == the agent's == the host user. Fixed display :1 = host VNC port 5901.
+RUN mkdir -p /etc/s6-overlay/s6-rc.d/vnc \
+    && printf 'longrun\n' > /etc/s6-overlay/s6-rc.d/vnc/type \
+    && touch /etc/s6-overlay/s6-rc.d/user/contents.d/vnc
+COPY s6/vnc/run /etc/s6-overlay/s6-rc.d/vnc/run
+RUN chmod +x /etc/s6-overlay/s6-rc.d/vnc/run \
+    && chown root:root /etc/s6-overlay/s6-rc.d/vnc/run

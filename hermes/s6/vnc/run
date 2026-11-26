@@ -1,0 +1,47 @@
+#!/command/with-contenv sh
+# s6-overlay longrun: the VNC Xfce desktop, run as the agent's OWN user.
+#
+# This is what keeps Hermes' "desktop preview" alive: Xvnc + the Xfce session
+# start with the container and run as uid 1000 == the hermes app user == the
+# host user, NOT root — so the desktop the agent can be shown/steered over VNC
+# shares the identity and permissions of the rest of the Hermes app. Display
+# :1 = host VNC port 5901.
+#
+# Privilege drop uses setpriv with EXPLICIT uid:gid (1000:1000) rather than an
+# s6-setuidgid NAME: under the with-contenv service env, `s6-setuidgid hermes`
+# resolved "hermes" to uid 10000 (which has no passwd entry), which broke VNC
+# auth and the session. Explicit reuid/regid cannot be mis-resolved and was
+# verified to run Xvnc + the desktop as uid 1000.
+set -e
+export HOME=/opt/data
+cd /opt/data
+
+# Ensure a VNC password exists. The image seed bakes one for fresh volumes; this
+# is the safety net for a live volume that predates the bake.
+if [ ! -s /opt/data/.config/tigervnc/passwd ]; then
+    mkdir -p /opt/data/.config/tigervnc
+    printf 'localhermes\n' | /usr/bin/vncpasswd -f > /opt/data/.config/tigervnc/passwd
+    chmod 600 /opt/data/.config/tigervnc/passwd
+fi
+
+exec /usr/bin/setpriv --reuid=1000 --regid=1000 --init-groups /bin/sh -c '
+    export HOME=/opt/data
+    export PATH=/usr/bin:/bin:$PATH
+    export DISPLAY=:1
+
+    # Background waiter: once Xvnc brings up :1, start the Xfce session (same
+    # uid 1000, via setpriv). Runs in a subshell so it survives the Xvnc exec.
+    (
+        i=0
+        while [ "$i" -lt 300 ] && [ ! -S /tmp/.X11-unix/X1 ]; do
+            i=$((i+1)); sleep 0.2
+        done
+        exec /usr/bin/dbus-launch --exit-with-session /usr/bin/startxfce4
+    ) </dev/null >>/tmp/vnc-session.log 2>&1 &
+
+    # Xvnc is the service main process (foreground) so s6-svstat reflects it.
+    exec /usr/bin/Xvnc :1 -geometry 1600x1000 -depth 24 -rfbport 5901 \
+        -SecurityTypes VncAuth \
+        -PasswordFile /opt/data/.config/tigervnc/passwd \
+        -alwaysshared
+'
