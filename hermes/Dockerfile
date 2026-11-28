@@ -46,13 +46,16 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update -qq && \
         fonts-dejavu-core && \
     rm -rf /var/lib/apt/lists/*
 
-# ── Stable local gateway (dashboard + API) ────────────────────────────
-# The image's /etc/cont-init.d/02-reconcile-profiles honors gateway_state
-# "running" by auto-starting a SECOND s6-supervised `gateway ... --replace`
-# that SIGTERMs the foreground gateway every few seconds (issue #42675).
-# Removing it lets `command: gateway run` (NO_SUPERVISE) be the ONE gateway,
-# so the dashboard/API are served continuously instead of crash-looping.
-RUN rm -f /etc/cont-init.d/02-reconcile-profiles
+# ── Multiplexed gateway (dashboard + API) ─────────────────────────────
+# The stock 02-reconcile-profiles once auto-started a SECOND `gateway
+# --replace` that SIGTERM'd the foreground gateway (issue #42675). The
+# CURRENT reconcile (container_boot.reconcile_profile_gateways) is the fixed
+# multiplex model — ONE root gateway serves every profile, named slots held
+# down — so we ship a known-good wrapper instead of deleting boot
+# reconciliation. It registers the s6 slots bots need and lets the gateway
+# run as the supervised multiplexed root slot (HERMES_GATEWAY_BOOTSTRAP_STATE).
+COPY cont-init.d/02-reconcile-profiles /etc/cont-init.d/02-reconcile-profiles
+RUN chmod +x /etc/cont-init.d/02-reconcile-profiles
 
 # ── Bake the VNC desktop into the /opt/data seed ─────────────────────
 # So a freshly-seeded hermes_data volume comes up with a ready screen and NO

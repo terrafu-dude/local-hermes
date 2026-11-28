@@ -1,24 +1,25 @@
 # Hermes Agent config for a fully-local setup.
-# The model provider is the local Gufo server on this Docker network
-# (Strix Halo-native engine: Qwen3.8-27B Q4_K_XL + DFlash2 spec-draft).
-# No API keys, no cloud model calls.
+# ONE shared local llama.cpp engine (PR#32218 commit 0a9105d): Inkling 2 Mini
+# Q4_K_M + DSpark Q8 draft at 128K ctx × 3 slots. Both user chats and delegated
+# (subagent) tasks hit the same server — a single model copy is what fits the
+# 61 GB GPU pool (two copies OOM). No API keys, no cloud calls.
 
 model:
   provider: custom
-  model: qwen27-q4            # Gufo-served Qwen3.8-27B (Q4_K_XL + DFlash2) @ --context 65536
-  base_url: http://gufo:8080/v1
+  default: inkling-2-mini     # Hermes reads .default (not .model) — keep both aligned
+  model: inkling-2-mini        # llama.cpp-served Inkling 2 Mini @ 128K context
+  base_url: http://llama:8080/v1
   api_key: "none"             # local server doesn't validate it, but the header is sent
 
-# Gufo serves ONE model for subagent/delegated tasks too (already resident),
-# so delegation stays on the same endpoint and clears the 64K context floor
-# (qwen27-q4 is now served at --context 65536).
-# Match max_concurrent_children to Gufo's --sessions (now 6): the gateway/desktop
-# uses a slot, the main chat another, so 6 sessions leaves ~4 free for children.
+# Delegated (subagent) tasks share the SAME 128K engine/slots (llama.cpp can't
+# give slots different context in one server). max_concurrent_children stays ≤
+# the 3 slots minus the gateway/chat ones.
 delegation:
-  model: qwen27-q4
-  base_url: http://gufo:8080/v1
+  default: inkling-2-mini
+  model: inkling-2-mini
+  base_url: http://llama:8080/v1
   api_key: "none"
-  max_concurrent_children: 4
+  max_concurrent_children: 2   # llama serves 3 × 128K slots
 
 # Web-dashboard plugins (dashboard-only "services" tab + installed skills):
 plugins:

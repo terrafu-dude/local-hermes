@@ -1,0 +1,35 @@
+#!/bin/sh
+# 02-reconcile-profiles — multiplexed-gateway s6 slot reconciliation.
+#
+# Replaces the stock script this project once deleted to dodge a crash-loop
+# (issue #42675). That old script auto-started a SECOND `gateway --replace`
+# that SIGTERM'd the foreground gateway. The reconcile in the CURRENT hermes
+# runtime (hermes_cli/container_boot.reconcile_profile_gateways) is the fixed
+# multiplex model: it registers ONE root `gateway-default` slot plus every
+# named profile's slot, holds the named slots DOWN, and starts the root slot
+# to serve ALL profiles — no second gateway, so the crash-loop cannot recur.
+#
+# Wiring: cont-init.d/02-reconcile-profiles → container_boot.reconcile_profile_gateways.
+# Runs as root BEFORE s6-rc starts user services; creates the hermes-owned
+# scandir (/run/hermes-service) the profile-gateways supervisor scans.
+
+set -eu
+HERMES_HOME="${HERMES_HOME:-/opt/data}"
+SCANDIR="${SCANDIR:-/run/hermes-service}"
+
+# The scandir must exist and be hermes-owned so per-profile slots register
+# under it (the profile-gateways nested svscan runs as hermes).
+install -d -o hermes -g hermes "$SCANDIR"
+
+# Invoke the runtime's current reconcile logic (the fixed multiplex version).
+export PYTHONPATH=/opt/hermes
+"${HERMES_PYTHON:-/opt/hermes/.venv/bin/python}" - <<'PY'
+import os
+from pathlib import Path
+os.environ.setdefault("HERMES_HOME", "/opt/data")
+from hermes_cli.container_boot import reconcile_profile_gateways
+reconcile_profile_gateways(
+    hermes_home=Path(os.environ["HERMES_HOME"]),
+    scandir=Path("/run/hermes-service"),
+)
+PY
