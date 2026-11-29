@@ -72,9 +72,16 @@ RUN mkdir -p /opt/data/.config/tigervnc && \
 # An s6-overlay longrun: Xvnc + a full Xfce session boot with the container so
 # the desktop preview is always alive, and runs via s6-setuidgid hermes so its
 # identity == the agent's == the host user. Fixed display :1 = host VNC port 5901.
-RUN mkdir -p /etc/s6-overlay/s6-rc.d/vnc \
-    && printf 'longrun\n' > /etc/s6-overlay/s6-rc.d/vnc/type \
-    && touch /etc/s6-overlay/s6-rc.d/user/contents.d/vnc
-COPY s6/vnc/run /etc/s6-overlay/s6-rc.d/vnc/run
-RUN chmod +x /etc/s6-overlay/s6-rc.d/vnc/run \
-    && chown root:root /etc/s6-overlay/s6-rc.d/vnc/run
+# ── office-lobby — default-installed plugin ───────────────────────────
+# Vendored from github.com/terrafu-dude/office-lobby. Two halves:
+#  1. The plugin folder seeds /opt/data/plugins/office-lobby so the Hermes
+#     Desktop app's "Office" page (desktop/plugin.js) is installed by default.
+#  2. The WEB overlay lands in web_dist + a SYNCHRONOUS <script> in <head>, so
+#     the :9119 web dashboard serves the 🏢 Office button + bubbles by default
+#     (sync: the overlay's WebSocket wrapper must install before the app's
+#     gateway socket connects).
+COPY docker-local/office-lobby/ /opt/data/plugins/office-lobby/
+COPY docker-local/office-lobby/web/office-overlay.js /opt/hermes/hermes_cli/web_dist/office-overlay.js
+RUN chown -R hermes:hermes /opt/data/plugins/office-lobby \
+    && sed -i '0,/<head>/s#<head>#<head>\n    <script src="/office-overlay.js"></script>#' /opt/hermes/hermes_cli/web_dist/index.html \
+    && grep -q 'office-overlay.js' /opt/hermes/hermes_cli/web_dist/index.html
