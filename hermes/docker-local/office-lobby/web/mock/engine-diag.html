@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>engine-diag</title>
+</head><body>
+<div id="out" style="color:#fff;font:11px monospace;padding:6px;white-space:pre-wrap;max-width:90vw">loading…</div>
+<script>
+window.__errs=[]
+function cap(msg){ window.__errs.push(String(msg).slice(0,160)); var o=document.getElementById('out'); o.textContent=window.__errs.join('\n---\n') }
+window.addEventListener('error', function(e){ cap('WINERR:'+(e.message||e)) })
+window.addEventListener('unhandledrejection', function(e){ cap('REJ:'+((e.reason&&e.reason.message)||e.reason)) })
+var CE=console.error; console.error=function(){ CE.apply(console,arguments); cap('CONSOLE:'+Array.prototype.slice.call(arguments).map(function(a){try{return String(a)}catch(_){return'?'}}).join(' ').slice(0,200)) }
+window.__cap=cap
+</script>
+<script src="/office-lib/phaser.min.js"></script>
+<div id="phase-load">phaser version:</div>
+<script>
+document.getElementById('phase-load').textContent+=' '+Phaser.VERSION
+</script>
+</head><body>
+<script src="/office-floor.js"></script>
+<script>
+setTimeout(function(){ try{ window.officeFloor.open() }catch(e){ window.__cap('OPENERR:'+e.message) }
+  setTimeout(function(){
+    var o=document.getElementById('out')
+    var base='errors: '+window.__errs.length+'\n'
+    o.textContent=base+window.__errs.join('\n---\n')
+  },1500)
+},1500)
+</script>
+</body></html>
