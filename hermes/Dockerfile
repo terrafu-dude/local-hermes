@@ -85,6 +85,7 @@ COPY docker-local/office-lobby/ /opt/data/plugins/office-lobby/
 # LimeZu 48x48 tiles. A fresh image then serves the whole M0/M1 office by default.
 COPY docker-local/office-lobby/web/lib/phaser.min.js /opt/hermes/hermes_cli/web_dist/office-lib/phaser.min.js
 COPY docker-local/office-lobby/web/sprite-studio.html /opt/hermes/hermes_cli/web_dist/sprite-studio.html
+COPY docker-local/office-lobby/web/office-get-started-sim.html /opt/hermes/hermes_cli/web_dist/office-get-started-sim.html
 COPY docker-local/office-lobby/web/office-floor.js /opt/hermes/hermes_cli/web_dist/office-floor.js
 COPY docker-local/office-lobby/assets/third-party/modern-office/ /opt/hermes/hermes_cli/web_dist/office-assets/modern-office/
 RUN chown -R hermes:hermes /opt/data/plugins/office-lobby \
