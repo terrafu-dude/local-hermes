@@ -81,7 +81,7 @@ RUN mkdir -p /opt/data/.config/tigervnc && \
 #     (sync: the overlay's WebSocket wrapper must install before the app's
 #     gateway socket connects).
 COPY docker-local/office-lobby/ /opt/data/plugins/office-lobby/
-COPY docker-local/office-lobby/web/office-overlay.js /opt/hermes/hermes_cli/web_dist/office-overlay.js
+COPY docker-local/office-lobby/web/office-floor.js /opt/hermes/hermes_cli/web_dist/office-floor.js
 RUN chown -R hermes:hermes /opt/data/plugins/office-lobby \
-    && sed -i '0,/<head>/s#<head>#<head>\n    <script src="/office-overlay.js"></script>#' /opt/hermes/hermes_cli/web_dist/index.html \
-    && grep -q 'office-overlay.js' /opt/hermes/hermes_cli/web_dist/index.html
+    && sed -i '0,/<head>/s#<head>#<head>\n    <script src="/office-floor.js"></script>#' /opt/hermes/hermes_cli/web_dist/index.html \
+    && grep -q 'office-floor.js' /opt/hermes/hermes_cli/web_dist/index.html
