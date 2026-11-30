@@ -72,23 +72,4 @@ RUN mkdir -p /opt/data/.config/tigervnc && \
 # An s6-overlay longrun: Xvnc + a full Xfce session boot with the container so
 # the desktop preview is always alive, and runs via s6-setuidgid hermes so its
 # identity == the agent's == the host user. Fixed display :1 = host VNC port 5901.
-# ── office-lobby — default-installed plugin ───────────────────────────
-# Vendored from github.com/terrafu-dude/office-lobby. Two halves:
-#  1. The plugin folder seeds /opt/data/plugins/office-lobby so the Hermes
-#     Desktop app's "Office" page (desktop/plugin.js) is installed by default.
-#  2. The WEB overlay lands in web_dist + a SYNCHRONOUS <script> in <head>, so
-#     the :9119 web dashboard serves the 🏢 Office button + bubbles by default
-#     (sync: the overlay's WebSocket wrapper must install before the app's
-#     gateway socket connects).
-COPY docker-local/office-lobby/ /opt/data/plugins/office-lobby/
-# Web assets for the embedded office engine: Phaser BEFORE the engine, plus the
-# LimeZu 48x48 tiles. A fresh image then serves the whole M0/M1 office by default.
-COPY docker-local/office-lobby/web/lib/phaser.min.js /opt/hermes/hermes_cli/web_dist/office-lib/phaser.min.js
-COPY docker-local/office-lobby/web/sprite-studio.html /opt/hermes/hermes_cli/web_dist/sprite-studio.html
-COPY docker-local/office-lobby/web/office-get-started-sim.html /opt/hermes/hermes_cli/web_dist/office-get-started-sim.html
-COPY docker-local/office-lobby/web/office-floor.js /opt/hermes/hermes_cli/web_dist/office-floor.js
-COPY docker-local/office-lobby/assets/third-party/modern-office/ /opt/hermes/hermes_cli/web_dist/office-assets/modern-office/
-RUN chown -R hermes:hermes /opt/data/plugins/office-lobby \
-    && sed -i '0,/<head>/s#<head>#<head>\n    <script src="/office-lib/phaser.min.js"></script>\n    <script src="/office-floor.js"></script>#' /opt/hermes/hermes_cli/web_dist/index.html \
-    && grep -q 'office-floor.js' /opt/hermes/hermes_cli/web_dist/index.html \
-    && grep -q 'phaser.min.js' /opt/hermes/hermes_cli/web_dist/index.html
+
