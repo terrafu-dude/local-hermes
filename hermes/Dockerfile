@@ -82,3 +82,20 @@ RUN mkdir -p /opt/data/.config/tigervnc && \
 COPY docker-local/profiles/ /opt/data/profiles/
 RUN chown -R hermes:hermes /opt/data/profiles
 
+# ── Seed bot personas (SOUL.md) into /opt/data ─────────────────────
+# Render bots/SOUL.shared.md + bots/<bot>.md into each profile's SOUL.md and
+# the default profile's /opt/data/SOUL.md, so a FRESH volume comes up with the
+# Chief-of-Staff default + the four specialist bots. A live volume shadows
+# these files, so this only seeds brand-new volumes (existing installs must
+# copy the rendered SOUL.md into /opt/data manually).
+COPY bots/ /opt/bots/
+RUN set -e; \
+    for f in /opt/bots/*.md; do \
+      n="$(basename "$f" .md)"; \
+      case "$n" in SOUL.shared|README|_bot.template) continue;; esac; \
+      mkdir -p "/opt/data/profiles/$n"; \
+      { cat /opt/bots/SOUL.shared.md; printf '\n'; cat "$f"; } > "/opt/data/profiles/$n/SOUL.md"; \
+    done; \
+    { cat /opt/bots/SOUL.shared.md; printf '\n'; cat /opt/bots/default.md; } > /opt/data/SOUL.md; \
+    chown -R hermes:hermes /opt/data/profiles /opt/data/SOUL.md /opt/bots
+

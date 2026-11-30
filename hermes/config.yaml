@@ -21,11 +21,19 @@ delegation:
   api_key: "none"
   max_concurrent_children: 2   # llama serves 3 × 128K slots
 
+# Board -> agents delegation. The GATEWAY dispatches the kanban board itself
+# (a separate `hermes kanban daemon` refuses to run beside it — both would race
+# for claims). Each tick promotes ready tickets and spawns the assigned
+# profile's worker. Keep the interval modest so the board feels live.
+kanban:
+  dispatch_in_gateway: true
+  dispatch_interval_seconds: 30
+  failure_limit: 2             # consecutive failures before a ticket auto-blocks
+
 # Web-dashboard plugins (dashboard-only "services" tab + installed skills):
 plugins:
   enabled:
     - services
-    - office-lobby
 
 # Fully-local voice (free): faster-whisper STT + piper TTS, no cloud keys.
 # Engines (faster-whisper, piper-tts, av<19) are baked into the image via the
@@ -40,8 +48,9 @@ tts:
 
 # Toolset allowlist (what each session injects as tool schemas). Pruned for
 # token savings: image_gen / computer_use / tts removed. web + browser KEPT so
-# the researcher bot can browse and cite. Add a name back with
-# `hermes tools enable <name>` (takes effect on a new session).
+# the researcher bot can browse and cite. `kanban` is what lets the Chief of
+# Staff create/assign/track tickets on the board (add a name back with
+# `hermes tools enable <name>`; toolsets are global launch-scope).
 platform_toolsets:
   cli:
     - browser
@@ -51,6 +60,7 @@ platform_toolsets:
     - cronjob
     - delegation
     - file
+    - kanban
     - memory
     - session_search
     - skills
