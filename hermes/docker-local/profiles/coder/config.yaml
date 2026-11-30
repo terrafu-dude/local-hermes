@@ -1,0 +1,44 @@
+model:
+  provider: custom
+  base_url: http://llama:8080/v1
+  api_key: none
+  default: inkling-2-mini
+_config_version: 53
+plugins:
+  enabled: []
+  disabled:
+    - qqbot
+    - weixin
+_default_plugins_installed:
+  - qqbot
+  - weixin
+skills:
+  disabled:
+    - apple-notes
+    - apple-reminders
+    - findmy
+    - imessage
+    - computer-use
+    - ascii-video
+    - baoyu-infographic
+    - humanizer
+    - manim-video
+    - p5js
+    - songwriting-and-ai-music
+    - sdlc-review
+    - email-inbox-triage
+    - himalaya
+    - youtube-content
+    - obsidian
+    - document-to-action-items
+    - google-workspace
+    - maps
+    - meeting-action-items
+    - microsoft-office
+    - product-price-monitor
+    - teams-meeting-pipeline
+    - weekly-review-planning
+    - arxiv
+    - competitor-news-monitor
+    - grounded-citations
+    - xurl

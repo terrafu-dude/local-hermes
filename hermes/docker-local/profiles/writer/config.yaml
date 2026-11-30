@@ -1,0 +1,45 @@
+model:
+  provider: custom
+  base_url: http://llama:8080/v1
+  api_key: none
+  default: inkling-2-mini
+_config_version: 53
+plugins:
+  enabled: []
+  disabled:
+    - qqbot
+    - weixin
+_default_plugins_installed:
+  - qqbot
+  - weixin
+skills:
+  disabled:
+    - apple-notes
+    - apple-reminders
+    - findmy
+    - imessage
+    - claude-code
+    - codex
+    - computer-use
+    - architecture-diagram
+    - ascii-video
+    - manim-video
+    - p5js
+    - popular-web-designs
+    - sdlc-review
+    - email-inbox-triage
+    - himalaya
+    - maps
+    - product-price-monitor
+    - teams-meeting-pipeline
+    - weekly-review-planning
+    - arxiv
+    - xurl
+    - codebase-inspection
+    - dogfood
+    - github
+    - requesting-code-review
+    - simplify-code
+    - spike
+    - systematic-debugging
+    - test-driven-development

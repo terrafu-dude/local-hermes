@@ -73,3 +73,12 @@ RUN mkdir -p /opt/data/.config/tigervnc && \
 # the desktop preview is always alive, and runs via s6-setuidgid hermes so its
 # identity == the agent's == the host user. Fixed display :1 = host VNC port 5901.
 
+# ── Seed per-profile config into /opt/data ──────────────────────────
+# Each bot profile's config.yaml carries its model + plugins.disabled (qqbot/
+# weixin off) + skills.disabled (per-role skill trim). Baking them means a
+# freshly-seeded hermes_data volume comes up with the optimized profiles rather
+# than the stock 44-skills / all-platform-plugins defaults. A live volume
+# shadows image files, so this never stomps a running profile.
+COPY docker-local/profiles/ /opt/data/profiles/
+RUN chown -R hermes:hermes /opt/data/profiles
+
