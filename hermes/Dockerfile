@@ -38,12 +38,14 @@ RUN /opt/hermes/.venv/bin/python -m ensurepip && \
 # over the exposed VNC port — cheap on the idle Strix Halo box.
 RUN DEBIAN_FRONTEND=noninteractive apt-get update -qq && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+        git-lfs \
         tigervnc-standalone-server \
         tigervnc-tools \
         xfce4-panel xfwm4 xfdesktop4 xfce4-settings xfce4-terminal \
         xfce4-session \
         dbus-x11 x11-xserver-utils x11-utils x11-xkb-utils xauth \
         fonts-dejavu-core && \
+    git lfs install --system && \
     rm -rf /var/lib/apt/lists/*
 
 # ── Multiplexed gateway (dashboard + API) ─────────────────────────────
