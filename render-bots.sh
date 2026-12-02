@@ -7,9 +7,9 @@ cd "$(dirname "$0")"
 OUT=host-workspace/bots-rendered
 mkdir -p "$OUT"
 
-SHARED=bots/SOUL.shared.md
-# persona cards = every bots/*.md except the shared base, the README, and the template
-CARDS=( $(ls bots/*.md 2>/dev/null | grep -vE '/(SOUL\.shared|README|_bot\.template)\.md$') )
+SHARED=hermes/bots/SOUL.shared.md
+# persona cards = every hermes/bots/*.md except the shared base, README, template
+CARDS=( $(ls hermes/bots/*.md 2>/dev/null | grep -vE '/(SOUL\.shared|README|_bot\.template)\.md$') )
 
 targets=("$@")
 [ ${#targets[@]} -gt 0 ] || targets=( "${CARDS[@]}" )
