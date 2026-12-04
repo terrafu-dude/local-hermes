@@ -229,7 +229,7 @@
     var desk = ['coder', 'researcher']
     OFFICE.thinks.coder = 'Review the diff, check for syntax, then run the tests…'
     OFFICE.says.coder = 'I reviewed the change and it builds clean. Approving.'
-    OFFICE.thinks.researcher = 'Looking up Inkling 2 Mini specs to cite…'
+    OFFICE.thinks.researcher = 'Looking up Qwen4-35B-A3B specs to cite…'
     OFFICE.says.researcher = 'Full LLM t/s ~29 on the Strix Halo; DSpark doesn\u2019t batch.'
     desk.forEach(function (n) { if (OFFICE.profiles.indexOf(n) >= 0) OFFICE.active[n] = true })
     renderOffice()

@@ -2,7 +2,7 @@ model:
   provider: custom
   base_url: http://llama:8080/v1
   api_key: none
-  default: inkling-2-mini
+  default: qwen4-35b-a3b
 _config_version: 53
 plugins:
   enabled: []

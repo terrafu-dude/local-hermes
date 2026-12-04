@@ -1,13 +1,13 @@
 # Hermes Agent config for a fully-local setup.
-# ONE shared local llama.cpp engine (PR#32218 commit 0a9105d): Inkling 2 Mini
-# Q4_K_M + DSpark Q8 draft at 128K ctx × 3 slots. Both user chats and delegated
+# ONE shared local llama.cpp engine (Lemonade ROCm b1397): Qwen4-35B-A3B
+# UD-IQ4_XS + BF16 vision mmproj at 128K ctx × 3 slots. Both user chats and delegated
 # (subagent) tasks hit the same server — a single model copy is what fits the
 # 61 GB GPU pool (two copies OOM). No API keys, no cloud calls.
 
 model:
   provider: custom
-  default: inkling-2-mini     # Hermes reads .default (not .model) — keep both aligned
-  model: inkling-2-mini        # llama.cpp-served Inkling 2 Mini @ 128K context
+  default: qwen4-35b-a3b     # Hermes reads .default (not .model) — keep both aligned
+  model: qwen4-35b-a3b        # llama.cpp-served Qwen4-35B-A3B @ 128K context
   base_url: http://llama:8080/v1
   api_key: "none"             # local server doesn't validate it, but the header is sent
 
@@ -15,8 +15,8 @@ model:
 # give slots different context in one server). max_concurrent_children stays ≤
 # the 3 slots minus the gateway/chat ones.
 delegation:
-  default: inkling-2-mini
-  model: inkling-2-mini
+  default: qwen4-35b-a3b
+  model: qwen4-35b-a3b
   base_url: http://llama:8080/v1
   api_key: "none"
   max_concurrent_children: 2   # llama serves 3 × 128K slots

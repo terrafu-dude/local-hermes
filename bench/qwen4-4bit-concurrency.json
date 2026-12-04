@@ -1,0 +1,432 @@
+{
+  "benchmark": "Qwen4-35B-A3B UD-IQ4_XS concurrency benchmark (llama.cpp server, continuous batching)",
+  "date": "2026-12-04T01:42:55",
+  "host": "AMD Ryzen AI Max+ 395 (Strix Halo), Radeon 8060S gfx1151, 122 GB unified RAM",
+  "model": {
+    "name": "unsloth/Qwen4-35B-A3B-GGUF UD-IQ4_XS",
+    "files": [
+      {
+        "path": "/home/david/inkling-dspark/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+        "bytes": 20516282464,
+        "hf_api_bytes": 20516282464
+      },
+      {
+        "path": "/home/david/inkling-dspark/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+        "bytes": 11520258240,
+        "hf_api_bytes": 11520258240
+      }
+    ],
+    "ftype": "IQ4_XS - 4.25 bpw",
+    "gguf_version": 3,
+    "shard1_tensors": 911,
+    "shard1_kv_entries": 70
+  },
+  "engine": {
+    "binary": "/llama-qwen4/llama-server (lemonade-sdk/llamacpp-rocm b1397, gfx1151 build)",
+    "version": "1.1.0-dev (build 12973, commit 59b716523)",
+    "built_with": "Clang 24.0.0 for Linux",
+    "bundled_rocm": "libamdhip64.so.7.18.26482 (self-contained bundle)",
+    "source": "https://github.com/lemonade-sdk/llamacpp-rocm/releases/download/b1397/llama-b1397-ubuntu-rocm-gfx1151-x64.zip",
+    "qwen4_support": "qwen4exp arch present in libllama.so.1.1.0 (llama.cpp PR #33626, released b12969)",
+    "old_binary_failure": "existing /llama/llama-server (build 12622, commit 0a9105de4) fails: 'error loading model vocabulary: unknown pre-tokenizer type: qwen4'"
+  },
+  "server_command": [
+    "/llama-qwen4/llama-server",
+    "-m",
+    "/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+    "-c",
+    "8192",
+    "-np",
+    "4",
+    "--cont-batching",
+    "-ngl",
+    "999",
+    "--load-mode",
+    "mmap",
+    "--lazy-mode",
+    "on",
+    "-ot",
+    "per_layer_token_embd=CPU",
+    "--jinja",
+    "--temp",
+    "0",
+    "--top-k",
+    "1",
+    "--seed",
+    "1",
+    "--no-warmup",
+    "--host",
+    "0.0.0.0",
+    "--port",
+    "8080"
+  ],
+  "engram_placement": {
+    "ngl": 999,
+    "note": "All transformer layers targeted to GPU (HIP unified memory on Strix Halo); token embedding layer forced to CPU via -ot per_layer_token_embd=CPU. --load-mode mmap + --lazy-mode on: tensors are mmap'd and faulted in on first use, so placement is deferred until first decode. blk.40 (last layer) tensors reported 'unused' by the qwen4exp graph in this build and are ignored (~1.5 GB).",
+    "slots": 4,
+    "n_ctx_per_slot": 2048
+  },
+  "benchmark_params": {
+    "prompt_tokens": 315,
+    "prompt_chars": 1728,
+    "n_predict": 256,
+    "ignore_eos": true,
+    "temperature": 0,
+    "top_k": 1,
+    "seed": 1,
+    "reps_per_level": 3,
+    "aggregate_formula": "N * 256 / wall_s",
+    "ttft_source": "timings.prompt_ms",
+    "per_request_source": "timings.predicted_per_second",
+    "ram_source": "docker stats --no-stream (container RSS, qwen4-bench)"
+  },
+  "results": {
+    "1": {
+      "runs": [
+        {
+          "wall_s": 5.716763029922731,
+          "aggregate_tok_s": 44.78058626184828,
+          "peak_ram_bytes": 2860448219.136,
+          "per_request": [
+            {
+              "prompt_ms": 293.465,
+              "predicted_per_second": 47.03914413107356,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 5.694752498995513,
+          "aggregate_tok_s": 44.95366568523485,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 300.086,
+              "predicted_per_second": 47.28928543478882,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 5.687434577965178,
+          "aggregate_tok_s": 45.011506768239684,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 297.042,
+              "predicted_per_second": 47.328202337530634,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        }
+      ],
+      "median": {
+        "aggregate_tok_s": 44.95366568523485,
+        "wall_s": 5.694752498995513,
+        "ttft_ms": 297.042,
+        "per_request_tok_s": 47.28928543478882,
+        "peak_ram_bytes": 2863669444.608,
+        "scaling_efficiency_vs_1": 1.0
+      }
+    },
+    "2": {
+      "runs": [
+        {
+          "wall_s": 6.848838853999041,
+          "aggregate_tok_s": 74.75719766731595,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 586.57,
+              "predicted_per_second": 40.740251976061984,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 582.765,
+              "predicted_per_second": 40.74064251348356,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 6.518023884971626,
+          "aggregate_tok_s": 78.5514151275972,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 579.818,
+              "predicted_per_second": 42.98729683234196,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 583.27,
+              "predicted_per_second": 42.98707218591454,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 6.5382446949370205,
+          "aggregate_tok_s": 78.30847939913815,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 586.878,
+              "predicted_per_second": 42.86753913596188,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 583.19,
+              "predicted_per_second": 42.867488691388374,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        }
+      ],
+      "median": {
+        "aggregate_tok_s": 78.30847939913815,
+        "wall_s": 6.5382446949370205,
+        "ttft_ms": 584.6675,
+        "per_request_tok_s": 42.867513913675126,
+        "peak_ram_bytes": 2863669444.608,
+        "scaling_efficiency_vs_1": 1.7419820654327367
+      }
+    },
+    "3": {
+      "runs": [
+        {
+          "wall_s": 8.048382485983893,
+          "aggregate_tok_s": 95.42290035761317,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 780.793,
+              "predicted_per_second": 35.12287842318936,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 785.286,
+              "predicted_per_second": 35.12253978660647,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 777.375,
+              "predicted_per_second": 35.12317836390175,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 8.064940953045152,
+          "aggregate_tok_s": 95.22698361604488,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 780.922,
+              "predicted_per_second": 35.06031749523592,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 784.897,
+              "predicted_per_second": 35.060100574366935,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 789.009,
+              "predicted_per_second": 35.05990293768989,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 8.051235697930679,
+          "aggregate_tok_s": 95.38908421192919,
+          "peak_ram_bytes": 2863669444.608,
+          "per_request": [
+            {
+              "prompt_ms": 791.21,
+              "predicted_per_second": 35.138937291052514,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 784.935,
+              "predicted_per_second": 35.13908739793818,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 788.512,
+              "predicted_per_second": 35.13897602819055,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        }
+      ],
+      "median": {
+        "aggregate_tok_s": 95.38908421192919,
+        "wall_s": 8.051235697930679,
+        "ttft_ms": 784.897,
+        "per_request_tok_s": 35.12287842318936,
+        "peak_ram_bytes": 2863669444.608,
+        "scaling_efficiency_vs_1": 2.1219422878624106
+      }
+    },
+    "4": {
+      "runs": [
+        {
+          "wall_s": 9.373025043052621,
+          "aggregate_tok_s": 109.24968143118309,
+          "peak_ram_bytes": 2783138807.808,
+          "per_request": [
+            {
+              "prompt_ms": 1081.714,
+              "predicted_per_second": 30.95192462101796,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 1086.298,
+              "predicted_per_second": 30.95200727408585,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 675.122,
+              "predicted_per_second": 31.216446145937987,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 646.539,
+              "predicted_per_second": 31.217691984214866,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 8.533568748971447,
+          "aggregate_tok_s": 119.99668955891671,
+          "peak_ram_bytes": 3224446697.472,
+          "per_request": [
+            {
+              "prompt_ms": 1026.106,
+              "predicted_per_second": 34.225500413725904,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 1022.892,
+              "predicted_per_second": 34.22529829360715,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 1023.03,
+              "predicted_per_second": 34.22544528982041,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 1022.949,
+              "predicted_per_second": 34.22535341703915,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        },
+        {
+          "wall_s": 8.190096465987153,
+          "aggregate_tok_s": 125.02905237473014,
+          "peak_ram_bytes": 3225520439.296,
+          "per_request": [
+            {
+              "prompt_ms": 1036.638,
+              "predicted_per_second": 35.702689840652596,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 1043.818,
+              "predicted_per_second": 35.70207000601895,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 1039.879,
+              "predicted_per_second": 35.70230494080698,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            },
+            {
+              "prompt_ms": 1038.155,
+              "predicted_per_second": 35.702504887742926,
+              "tokens_evaluated": null,
+              "tokens_predicted": null,
+              "prompt_tokens": 315
+            }
+          ]
+        }
+      ],
+      "median": {
+        "aggregate_tok_s": 119.99668955891671,
+        "wall_s": 8.533568748971447,
+        "ttft_ms": 1022.9894999999999,
+        "per_request_tok_s": 34.22539935342978,
+        "peak_ram_bytes": 3224446697.472,
+        "scaling_efficiency_vs_1": 2.669341592721991
+      }
+    }
+  },
+  "notes": [
+    "First full run (cold mmap page cache) showed an anomalous N=3: 59 agg t/s (21.0 t/s per request, 47.3 ms/token) vs 78 at N=2 and 120 at N=4. Re-run after weights were resident in page cache gave N=3 = 95 agg t/s (35.1 t/s per request). The cold-run N=3 slowdown was transient and not reproducible; final numbers below are the warm steady-state dataset (bench-final.json).",
+    "docker stats reports container RSS only (~2.7-3.0 GiB); the 32 GB of model weights live in host page cache (mmap) + HIP unified memory and are not counted in container RSS. Host showed ~80 GB available / 70 GB buff/cache during the run.",
+    "N=4 rep1 of the final run was slightly slower (109 agg) than reps 2-3 (120-125); median reported."
+  ]
+}

@@ -50,7 +50,7 @@ cp .env.example .env              # optionally set HF_TOKEN to avoid rate limits
 # 1) prepare the engine (see "Preparing the Inkling engine" below) — places
 #    the Inkling GGUFs + the built HIP llama-server under host-workspace/
 # 2) docker compose up -d
-curl -s http://localhost:8001/v1/models     # → inkling-2-mini (served on-device)
+curl -s http://localhost:8001/v1/models     # → qwen4-35b-a3b (served on-device)
 docker compose exec hermes hermes chat -q "Hi, in one short sentence."   # agent answers via llama.cpp
 ```
 
@@ -119,7 +119,7 @@ Example call against the engine:
 ```bash
 curl -s http://localhost:8001/v1/chat/completions \
   -H "Content-Type: application/json" \
-  -d '{"model":"inkling-2-mini","messages":[{"role":"user","content":"Hi."}],"max_tokens":120}'
+  -d '{"model":"qwen4-35b-a3b","messages":[{"role":"user","content":"Hi."}],"max_tokens":120}'
 ```
 
 ### Desktop app ↔ gateway
@@ -183,12 +183,12 @@ The config that matters (`hermes/config.yaml`):
 ```yaml
 model:                      # main agent model (via the local llama server)
   provider: custom
-  model: inkling-2-mini     # Inkling 2 Mini (Q4_K_M + DSpark Q8)
+  model: qwen4-35b-a3b     # Inkling 2 Mini (Q4_K_M + DSpark Q8)
   base_url: http://llama:8080/v1
   api_key: "none"
 
 delegation:                 # subagent tasks — same resident model
-  model: inkling-2-mini
+  model: qwen4-35b-a3b
   base_url: http://llama:8080/v1
   api_key: "none"
   max_concurrent_children: 1   # 3 × 128K slots: gateway + main chat + 1 child
