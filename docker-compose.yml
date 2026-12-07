@@ -57,9 +57,9 @@ services:
       - -ot
       - per_layer_token_embd=CPU
       - --ctx-size
-      - "393216"        # 3 slots × 128K — one shared engine (user chats + subagents)
+      - "786432"        # 6 slots × 128K — one shared engine (user chats + subagents)
       - --parallel
-      - "3"
+      - "6"
       - --cont-batching
       - --jinja
       - --temp
