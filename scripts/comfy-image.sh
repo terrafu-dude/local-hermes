@@ -34,7 +34,7 @@ d=json.load(sys.stdin); r=d.get(list(d)[0],{}).get("outputs",{})
 for v in r.values():
   for im in v.get("images",[]):
     print(im["filename"]); break' 2>/dev/null)
-    [ -n "$FL" ] && { curl -s -o "$OUTDIR/$FL" "$BASE/view?filename=$FL" && echo "OK -> $OUTDIR/$FL"; exit 0; }
+    [ -n "$FL" ] && { curl -s -o "$OUTDIR/$FL" "$BASE/view?filename=$FL" && echo "OK -> $OUTDIR/$FL"; curl -s -X POST "$BASE/free" -H 'Content-Type: application/json' -d '{"unload_models":true,"free_memory":true}' >/dev/null; exit 0; }
   fi
   sleep 2
 done

@@ -166,10 +166,41 @@ services:
     networks:
       - hermes-net
 
+  comfyui:
+    # Local text-to-image: ComfyUI built specifically for gfx1151 (Strix Halo).
+    # Recommended model FLUX.1-schnell (Apache-2.0). Web UI + API on :8188.
+    image: ignatberesnev/comfyui-gfx1151:v0.2
+    container_name: local-comfyui
+    restart: unless-stopped
+    # --disable-mmap: load weights once (no page-cache double count on unified memory).
+    # No --gpu-only (image default): let ComfyUI offload; jobs POST /free when done.
+    command: ["/bin/sh", "-c", "/opt/comfyui-gfx1151-utils/check-comfyui.sh && python3 /opt/ComfyUI/main.py --listen 0.0.0.0 --use-flash-attention --disable-mmap"]
+    mem_limit: 36g
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      - "44"     # video
+      - "990"    # render
+    environment:
+      # Authenticate HF model downloads (from .env / HF_TOKEN) — avoids rate limits.
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      # Mounting at /opt/ComfyUI (root) is REQUIRED: the image copies its
+      # pre-cloned ComfyUI here on first boot, but only if the dir already
+      # exists (its cp target isn't auto-created — image quirk).
+      - comfyui_home:/opt/ComfyUI           # code + checkpoints/VAE/encoders + output
+      - ./host-workspace/gallery:/opt/ComfyUI/output   # generated images land here (host-visible)
+    ports:
+      - "127.0.0.1:8188:8188"     # ComfyUI web + /prompt API (localhost only; hermes uses http://comfyui:8188)
+    networks:
+      - hermes-net
+
 networks:
   hermes-net:
     driver: bridge
 
 volumes:
   hermes_data:
+  comfyui_home:
   openwebui_data:
