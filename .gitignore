@@ -23,3 +23,9 @@ host-workspace/notes.md
 __pycache__/
 *.pyc
 .DS_Store
+
+# Logs and local-only Qwen4 benchmark runs
+*.log
+bench/qwen4-sweep.py
+bench/qwen4-concurrency-1-16*.json
+bench/qwen4-concurrency-1-16*.md

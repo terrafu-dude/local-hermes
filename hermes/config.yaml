@@ -1,6 +1,6 @@
 # Hermes Agent config for a fully-local setup.
 # ONE shared local llama.cpp engine (Lemonade ROCm b1397): Qwen4-35B-A3B
-# UD-IQ4_XS + BF16 vision mmproj at 128K ctx × 3 slots. Both user chats and delegated
+# UD-IQ4_XS + BF16 vision mmproj at 128K ctx × 6 slots. Both user chats and delegated
 # (subagent) tasks hit the same server — a single model copy is what fits the
 # 61 GB GPU pool (two copies OOM). No API keys, no cloud calls.
 
@@ -13,13 +13,13 @@ model:
 
 # Delegated (subagent) tasks share the SAME 128K engine/slots (llama.cpp can't
 # give slots different context in one server). max_concurrent_children stays ≤
-# the 3 slots minus the gateway/chat ones.
+# the 6 slots minus the gateway/chat ones.
 delegation:
   default: qwen4-35b-a3b
   model: qwen4-35b-a3b
   base_url: http://llama:8080/v1
   api_key: "none"
-  max_concurrent_children: 2   # llama serves 3 × 128K slots
+  max_concurrent_children: 2   # llama serves 6 × 128K slots
 
 # Board -> agents delegation. The GATEWAY dispatches the kanban board itself
 # (a separate `hermes kanban daemon` refuses to run beside it — both would race
@@ -68,3 +68,8 @@ platform_toolsets:
     - todo
     - vision
     - web
+
+# Low reasoning effort: Qwen4 thinks less per turn, so replies come back
+# faster on the shared engine.
+agent:
+  reasoning_effort: low
