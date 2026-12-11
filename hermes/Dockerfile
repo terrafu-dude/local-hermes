@@ -1,7 +1,7 @@
 # Seeded Hermes image — config baked in so `docker compose up` needs no manual setup.
 # The docker-compose named volume auto-seeds from /opt/data on first boot,
 # so a fresh clone runs fully local with zero interactive steps.
-FROM nousresearch/hermes-agent:latest
+FROM nousresearch/hermes-agent:v1.0.1
 
 # Run the agent as the host user (UID 1000) so it can read/write the
 # bind-mounted ./host-workspace and its own data volume.

@@ -9,7 +9,9 @@ The inference engine is a bare **llama.cpp** server (Lemonade ROCm build for
 model** (Unsloth `UD-IQ4_XS` GGUF + BF16 vision projector), at **6 slots ×
 128K context**. Alongside it run **ComfyUI** for local image (FLUX.1-schnell)
 and video (Wan 2.1 1.3B) generation, and fully-local **voice**
-(faster-whisper speech-to-text, Piper text-to-speech).
+(faster-whisper speech-to-text, Piper text-to-speech). The agent is **Hermes
+Agent v1.0.1** (`nousresearch/hermes-agent:v1.0.1`, pinned in
+`hermes/Dockerfile`).
 
 Verified on: **AMD Radeon 8060S/8050S ("Strix Halo"), 122 GB system RAM,
 Linux + Docker**. Runs fully offline after first boot.
