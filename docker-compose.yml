@@ -49,9 +49,16 @@ services:
       - "8001:8080"           # host-facing OpenAI-compatible API
     environment:
       LEMONADE_CTX_SIZE: "131072"
-      # Lemonade asks for MTP drafting (--spec-type draft-mtp) but no MTP file is
-      # present; the shim appends these args last and superroc keeps the last value.
-      SUPERROC_EXTRA_ARGS: "--speculative off"
+      # Parallel decode slots (superroc serve -j). The entrypoint persists this
+      # into lemond's recipe_options.json on every start; without it a container
+      # recreate silently drops the engine back to 1 slot.
+      LEMONADE_PARALLEL_REQUESTS: "4"
+      # MTP drafting for the qwen4 (UD-IQ4_XS) model: official Q8_0 MTP head from
+      # ggml-org/Qwen4-35B-A3B-GGUF (quant-agnostic, pairs with any Qwen4-35B-A3B GGUF).
+      # Extra args land last on the superroc command line and override the shim's
+      # defaults. Draft tokens 2 measured fastest (95.6 tok/s vs 83.6 default) on
+      # this hardware per the ROCmFP4 STRIX_LEAN page.
+      SUPERROC_EXTRA_ARGS: "--speculative mtp --mtp-model /models/qwen4/mtp-Qwen4-35B-A3B-Q8_0.gguf --draft-tokens 2"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/live"]
       interval: 15s
