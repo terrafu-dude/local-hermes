@@ -4,13 +4,14 @@ Run **Hermes Agent** (Nous Research's agent framework) with its own local
 inference, entirely in Docker, on an AMD GPU. No cloud model, no API keys,
 no data leaves your machine.
 
-The inference engine is a bare **llama.cpp** server (Lemonade ROCm build for
-`gfx1151`) serving **Qwen4-35B-A3B**, a 35B-param / 3B-active **MoE vision
-model** (Unsloth `UD-IQ4_XS` GGUF + BF16 vision projector), at **6 slots ×
-128K context**. Alongside it run **ComfyUI** for local image (FLUX.1-schnell)
-and video (Wan 2.1 1.3B) generation, and fully-local **voice**
+The inference engine is **Lemonade Server** with the **Super Roc** backend
+(`lemonade/Dockerfile`, built from a pinned commit) serving **Qwen4-35B-A3B**,
+a 35B-param / 3B-active **MoE vision model** (Unsloth `UD-IQ4_XS` GGUF + BF16
+vision projector), at **4 slots × 128K context each** with **MTP
+speculative decoding**. Alongside it run **ComfyUI** for local image
+(FLUX.1-schnell) and video (Wan 2.1 1.3B) generation, and fully-local **voice**
 (faster-whisper speech-to-text, Piper text-to-speech). The agent is **Hermes
-Agent v1.0.1** (`nousresearch/hermes-agent:v1.0.1`, pinned in
+Agent v1.1.2** (`nousresearch/hermes-agent:v1.1.2`, pinned in
 `hermes/Dockerfile`).
 
 Verified on: **AMD Radeon 8060S/8050S ("Strix Halo"), 122 GB system RAM,
@@ -22,12 +23,12 @@ Linux + Docker**. Runs fully offline after first boot.
 │                                                                    │
 │  ┌─────────────────── hermes-net (bridge) ──────────────────────┐  │
 │  │  local-llama      local-hermes-agent    local-openwebui      │  │
-│  │  llama.cpp/ROCm   Hermes Agent          chat web UI          │  │
+│  │  Super Roc/ROCm   Hermes Agent          chat web UI          │  │
 │  │  ├─ Qwen4-35B-A3B  ├─ /opt/data (config,                    │  │
 │  │  │   UD-IQ4_XS     │   sessions, skills, hf-cache)          │  │
 │  │  └─ BF16 mmproj    ├─ /work (host-workspace)                │  │
 │  │  (vision)          └─ →http://llama:8080/v1                 │  │
-│  │  6 × 128K slots    └─ voice: faster-whisper + piper         │  │
+│  │  4 × 128K slots    └─ voice: faster-whisper + piper         │  │
 │  └────────────────────┴─────────────────────────────────────────┘  │
 │           ▲               local-hub :8080 (services portal)      │
 │   OpenAI API :8001 · web dashboard :9120 · Open WebUI :3000       │
@@ -50,11 +51,11 @@ Linux + Docker**. Runs fully offline after first boot.
 ```bash
 git clone git@github.com:terrafu-dude/local-hermes.git && cd local-hermes
 cp .env.example .env              # optionally set HF_TOKEN to avoid rate limits
-# 1) prepare the engine (see "Preparing the engine" below) — places
-#    the Qwen4 GGUFs + the prebuilt HIP llama-server under host-workspace/
-# 2) docker compose up -d
-curl -s http://localhost:8001/v1/models     # → qwen4-35b-a3b (served on-device)
-docker compose exec hermes hermes chat -q "Hi, in one short sentence."   # agent answers via llama.cpp
+# 1) place the Qwen4 GGUFs under host-workspace/inkling-models/qwen4/
+#    (see "Preparing the engine" below — the engine itself builds from source)
+# 2) docker compose up -d   (first build compiles Super Roc from source)
+curl -s http://localhost:8001/v1/models     # → qwen4 (served on-device)
+docker compose exec hermes hermes chat -q "Hi, in one short sentence."   # agent answers via the local engine
 ```
 
 Everything after the first boot is **fully offline**.
@@ -66,29 +67,35 @@ The `llama` compose service expects two host directories (bind-mounted, and
 
 | Bind mount | Host path | Contents |
 |---|---|---|
-| `/models` | `host-workspace/inkling-models/` | `qwen4/`: the two-part `Qwen4-35B-A3B-UD-IQ4_XS-0000{1,2}-of-00002.gguf` + `mmproj-BF16.gguf` |
-| `/llama`  | `host-workspace/llama-bin-qwen4/` | the prebuilt `llama-server` **+ its HIP libs** |
+| `/models` | `host-workspace/inkling-models/` | `qwen4/`: the two-part `Qwen4-35B-A3B-UD-IQ4_XS-0000{1,2}-of-00002.gguf`, `mmproj-BF16.gguf`, and the Q8_0 MTP draft head |
 
 The `inkling-models` name is historical: the previous engine's Inkling 2 Mini
-GGUFs still sit beside `qwen4/`, and its llama.cpp build stays in
-`host-workspace/llama-bin`. On this workstation these are symlinks into a
-scratch dir kept out of the repo; they can equally be real directories.
-Recreate them on any fresh clone. Weights and engine binaries are
-intentionally not committed.
+GGUFs still sit beside `qwen4/`. On this workstation it is a symlink into a
+scratch dir kept out of the repo; it can equally be a real directory.
+Recreate it on any fresh clone. Weights are intentionally not committed.
+(The old prebuilt llama.cpp dirs `host-workspace/llama-bin*` are no longer
+used by compose — the engine builds from source.)
 
-**Engine binary.** The Lemonade ROCm prebuilt llama.cpp for `gfx1151`,
-release b1397 (build 12973, commit `59b716523`). Unpack it into
-`host-workspace/llama-bin-qwen4/`; `LD_LIBRARY_PATH=/llama` in compose finds
-the libs beside the binary.
+**Engine.** Built into the image: `lemonade/Dockerfile` (base
+`rocm/dev-ubuntu-24.04`) compiles **Super Roc** (`gfx1151`/ROCm) from the
+pinned commit `d0b94426` (kingjones30/superroc) and runs it behind **Lemonade
+Server**, which exposes the OpenAI-compatible API and imports the GGUFs from
+`/models`. No prebuilt binary to download — `docker compose build llama` does
+it all (the first build takes a few minutes).
 
 **Weights.** Unsloth's Qwen4-35B-A3B GGUF
 ([docs](https://unsloth.ai/docs/models/qwen4)): the `UD-IQ4_XS` split (2
-files) and `mmproj-BF16.gguf`, in `host-workspace/inkling-models/qwen4/`.
+files) and `mmproj-BF16.gguf`, in `host-workspace/inkling-models/qwen4/`, plus
+the Q8_0 MTP draft head `mtp-Qwen4-35B-A3B-Q8_0.gguf` (ggml-org
+`Qwen4-35B-A3B-GGUF`, quant-agnostic).
 
-The compose `llama` service serves them as `qwen4-35b-a3b` with
-`-ngl 999 --load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU` at
-**6 slots × 128K** (`--ctx-size 786432 --parallel 6`). There is no draft
-model yet.
+The compose `llama` service serves them as **`qwen4`** (alias
+`qwen4-35b-a3b`) with **`LEMONADE_CTX_SIZE: "131072"`** (128K context tokens
+*per slot*) and **`LEMONADE_PARALLEL_REQUESTS: "4"`** (4 decode slots →
+`superroc serve -c 131072 -j 4`). The entrypoint persists the slot count into
+Lemonade's `recipe_options.json` on every start, so a container recreate keeps
+4 slots. MTP speculative drafting is on via `SUPERROC_EXTRA_ARGS`
+(`--speculative mtp --draft-tokens 2`).
 
 ## Surfaces
 
@@ -182,8 +189,8 @@ context — there is no manual `hermes setup` wizard.
 
 | Piece | What it does |
 |---|---|
-| **`llama`** (`rocm/dev-ubuntu-24.04`) | The model server: the prebuilt Lemonade ROCm `llama-server` (mounted from `host-workspace/llama-bin-qwen4`), serving Qwen4-35B-A3B `UD-IQ4_XS` + BF16 mmproj at 6 slots × 128K. OpenAI-compatible at :8001. |
-| **`hermes`** (`./hermes/Dockerfile`) | The agent + a stable always-on gateway. The Dockerfile bakes `config.yaml` + `.env` into `/opt/data`, installs the fully-local voice engines (`faster-whisper`/`piper-tts`), ships the Services dashboard plugin, and removes the crashing profile-reconciler. |
+| **`llama`** (`lemonade/Dockerfile`) | The model server: Lemonade Server + Super Roc (compiled from a pinned commit for `gfx1151`), serving Qwen4-35B-A3B `UD-IQ4_XS` + BF16 mmproj at 4 slots × 128K each, with MTP drafting. OpenAI-compatible at :8001. |
+| **`hermes`** (`./hermes/Dockerfile`) | The agent + a stable always-on gateway, on `nousresearch/hermes-agent:v1.1.2`. The Dockerfile bakes `config.yaml` + `.env` into `/opt/data`, installs the fully-local voice engines (`faster-whisper`/`piper-tts`), ships the Services dashboard plugin, and patches the profile-reconciler cont-init script (the stock one could SIGTERM the foreground gateway). |
 | **`openwebui`** | Browser front-end pointed at `llama`'s OpenAI API. |
 | **`hub`** | The services portal page. |
 | **`comfyui`** | Local image/video generation (FLUX.1-schnell, Wan 2.1) on 127.0.0.1:8188. |
@@ -191,8 +198,9 @@ context — there is no manual `hermes setup` wizard.
 The config that matters (`hermes/config.yaml`):
 
 ```yaml
-model:                      # main agent model (via the local llama server)
+model:                      # main agent model (via the local engine)
   provider: custom
+  default: qwen4-35b-a3b   # Hermes reads .default (not .model) — keep both aligned
   model: qwen4-35b-a3b     # Qwen4-35B-A3B (UD-IQ4_XS + vision)
   base_url: http://llama:8080/v1
   api_key: "none"
@@ -201,7 +209,7 @@ delegation:                 # subagent tasks — same resident model
   model: qwen4-35b-a3b
   base_url: http://llama:8080/v1
   api_key: "none"
-  max_concurrent_children: 2   # 6 × 128K slots, shared with the chats
+  max_concurrent_children: 2   # 4 × 128K slots, shared with the chats
 
 agent:
   reasoning_effort: low        # shorter thinking per turn on the shared engine
@@ -209,30 +217,37 @@ agent:
 
 ### Context vs concurrency (the tradeoff that keeps things running)
 
-llama.cpp pre-allocates its KV cache **up front**: each slot is a fixed window
-set by `--ctx-size`, and `--parallel` consecutive slots share the ~61 GB GPU
-pool. So context and concurrency trade off; the window a session gets is fixed
-at server start (no per-request expansion — a slot is 128K or 64K for the whole
-life of the server).
+Super Roc serves each parallel request with its **own context window**:
+`LEMONADE_CTX_SIZE` is the per-slot token count and `LEMONADE_PARALLEL_REQUESTS`
+is how many slots run at once (the shim logs "N requests at once, C context
+tokens each"; the loader reports `sessions=N context_tokens=C`). The gateway,
+chats and up to 2 delegated subagents share one engine, so context and
+concurrency still trade off against the GPU memory pool — a bigger window per
+slot leaves less room for slots.
 
-| Per-slot context | Slots | Total `--ctx-size` |
-|---|---|---|
-| **128K (shipped)** | **6** | 786432 |
-| 64K | 12 | 786432 |
-
-This repo ships **`--ctx-size 786432 --parallel 6`** (6 × 128K): the
-gateway, chats and up to 2 delegated subagents share one engine. To serve more
-concurrent sessions, lower per-slot context (e.g. `--parallel 12` with the same
-`--ctx-size` gives 12 × 64K); to give one session a bigger window, reduce
-`--parallel`. Hermes rejects engines below 64K. Change
-the values in `docker-compose.yml`, then `docker compose up -d llama`.
+This repo ships **`LEMONADE_CTX_SIZE: "131072"` + `LEMONADE_PARALLEL_REQUESTS:
+"4"`** (4 × 128K): the entrypoint persists the slot count into Lemonade's
+`recipe_options.json` on every start, so container recreates keep it (without
+that the engine silently drops to 1 slot). To serve more concurrent sessions,
+raise `LEMONADE_PARALLEL_REQUESTS` (and lower the per-slot context to fit the
+memory budget); to give one session a bigger window, raise
+`LEMONADE_CTX_SIZE`. Change the values in `docker-compose.yml`, then
+`docker compose up -d llama`.
 
 ## Benchmarks — Qwen4-35B-A3B (measured on this unit)
 
-100% local on Radeon 8060S (`gfx1151`), 122 GB RAM, the Lemonade ROCm
-llama.cpp b1397 build. Concurrency sweep from Dec 4, 2026: fixed 315-token
-prompt, 256 output tokens, greedy decoding, prompt cache off, median of 3 runs
-per level, on a temporary 16-slot server.
+100% local on Radeon 8060S (`gfx1151`), 122 GB RAM.
+
+**Current engine (Super Roc + MTP drafting, `--draft-tokens 2`):** single-stream
+decode ~73 tok/s (MTP lifts it from ~42 tok/s at 87–89% draft acceptance);
+4-concurrent aggregate ~117 tok/s. The Q8_0 MTP head with `--draft-tokens 2`
+measured 95.6 tok/s vs 83.6 without drafting (ROCmFP4 STRIX_LEAN page, this
+hardware).
+
+**Previous engine (Lemonade ROCm llama.cpp b1397), historical** — concurrency
+sweep from Dec 4, 2026: fixed 315-token prompt, 256 output tokens, greedy
+decoding, prompt cache off, median of 3 runs per level, on a temporary 16-slot
+server:
 
 | Concurrent sessions | Output tok/s per session | Output tok/s total | Prompt tok/s per session | Time to first token |
 |--:|--:|--:|--:|--:|
@@ -242,16 +257,19 @@ per level, on a temporary 16-slot server.
 | 8 | 23.6 | 157.4 | 197 | 2.17 s |
 | 16 | 16.8 | 212.7 | 130 | 4.00 s |
 
-"Total" is wall-clock throughput across all sessions. A single session decodes
-at about 46 tok/s, and total throughput keeps climbing with concurrency, so 6
-slots leave room for chats and subagents without starving one user.
+"Total" is wall-clock throughput across all sessions; throughput kept climbing
+with concurrency, so 4 slots leave room for chats and subagents without
+starving one user.
 
 #### Model weights & attributions
 
 - **Qwen4-35B-A3B**, by the Qwen team. 35B params / 3B active MoE, text +
   image input.
 - **GGUF quantization**: Unsloth Dynamic `UD-IQ4_XS`.
-- **Engine**: llama.cpp, Lemonade ROCm prebuilt b1397 for gfx1151.
+- **MTP draft head**: ggml-org `Qwen4-35B-A3B-GGUF` Q8_0 MTP head
+  (quant-agnostic, pairs with any Qwen4-35B-A3B GGUF).
+- **Engine**: Super Roc (kingjones30/superroc, pinned commit), built on ROCm
+  for gfx1151 behind Lemonade Server.
 - **ComfyUI models**: FLUX.1-schnell (Black Forest Labs) and Wan 2.1 T2V 1.3B,
   with their text encoders and VAEs.
 
@@ -274,8 +292,10 @@ happen in any frame. (Images are stored with Git LFS.)
 ## Verifying it's local + on the GPU
 
 ```bash
-curl -s http://localhost:8001/props | grep -oE '"total_slots":[0-9]+'
-#   "total_slots":6
+curl -s http://localhost:8001/v1/models | grep -o '"parallel_requests":[0-9]*'
+#   "parallel_requests":4                        ← 4 decode slots
+docker logs local-llama 2>&1 | grep "requests at once"
+#   super-roc shim: 4 requests at once, 131072 context tokens each
 docker compose exec hermes hermes doctor        # checks deps incl. stt/tts
 docker compose exec hermes grep -A4 '^model:' /opt/data/config.yaml
 #   base_url: http://llama:8080/v1               ← the ONLY endpoint
@@ -283,10 +303,12 @@ docker compose exec hermes grep -A4 '^model:' /opt/data/config.yaml
 
 ## Customising
 
-- **Context / concurrency:** edit `llama`'s `--ctx-size` / `--parallel` in
-  compose and `docker compose up -d llama` (see the tradeoff table above).
-- **Engine swap / rebuild:** follow "Preparing the engine" — the bind
-  mounts are the only thing that assumes a particular engine binary + weights.
+- **Context / concurrency:** edit `llama`'s `LEMONADE_CTX_SIZE` /
+  `LEMONADE_PARALLEL_REQUESTS` in compose and `docker compose up -d llama`
+  (see the tradeoff section above).
+- **Engine rebuild:** `docker compose build llama` recompiles Super Roc from
+  the pinned commit in `lemonade/Dockerfile`; only the weights bind mount
+  assumes particular files.
 - **Agent's working files:** whatever you drop in `./host-workspace` (mounted
   at `/work`) is what the agent can touch.
 - **Whisper model size / Piper voice:** `stt.local.model` and `tts.piper.voice`
@@ -296,10 +318,12 @@ docker compose exec hermes grep -A4 '^model:' /opt/data/config.yaml
 
 - **GPU not detected / falls back to CPU:** confirm `ls /dev/kfd /dev/dri`
   exists and the compose `group_add` IDs match (`getent group video render`).
-- **`invalid argument: --context`:** llama.cpp's flag is **`--ctx-size`** (or
-  `-c`), not `--context` — the compose ships the correct long form.
-- **Encountering `n_slots`/KV memory errors:** the KV cache is pre-allocated —
-  lower `--ctx-size` and/or `--parallel` in compose.
+- **Engine drops to 1 slot after a recreate:** the slot count is persisted by
+  `lemonade/entrypoint.sh` into Lemonade's `recipe_options.json` — make sure
+  `LEMONADE_PARALLEL_REQUESTS` is set in compose and the image was rebuilt
+  after the entrypoint change.
+- **Encountering KV/memory errors:** lower `LEMONADE_CTX_SIZE` and/or
+  `LEMONADE_PARALLEL_REQUESTS` in compose (see the tradeoff section).
 - **Local voice fails: `open() got an unexpected keyword argument
   'metadata_errors'`:** PyAV must be `<19` — it's pinned in the Dockerfile; a
   fresh image build restores it.
