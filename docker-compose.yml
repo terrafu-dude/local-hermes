@@ -4,7 +4,7 @@
 #   docker compose up -d
 # brings up:
 #   llama           -> Qwen4-35B-A3B (UD-IQ4_XS) + BF16 vision mmproj, served by
-#                      llama.cpp Lemonade ROCm b1397 (build 12973), OpenAI-compatible API, 128K ctx
+#                      Lemonade Server with the Super Roc engine, OpenAI-compatible API, 128K ctx
 #   hermes-agent    -> the agent framework, pointed at that local engine
 #   openwebui       -> browser chat UI, pointed at the same engine
 # No cloud model provider, no API keys, no interactive setup wizard.
@@ -22,8 +22,18 @@ services:
   # Lemonade ROCm gfx1151 llama.cpp b1397 build, OpenAI-compatible API on :8080
   # → published at :8001. 128K context/slot. No draft model (MTP not enabled yet).
   # Previous engine: Inkling 2 Mini + DSpark on PR#32218 (0a9105d) — see git history.
+  # ACTIVE engine: Qwen4-35B-A3B (UD-IQ4_XS, split GGUF) + BF16 vision mmproj, served by
+  # Lemonade Server with the Super Roc engine (built from source, pinned d0b94426d1) in
+  # Lemonade's llama.cpp ROCm slot through the Super Roc shim. OpenAI-compatible API on :8080
+  # -> published at :8001. 128K context. The service keeps the name "llama" so hermes and
+  # Open WebUI keep reaching it at http://llama:8080/v1.
+  # Rollback: the previous llama.cpp service is in git history; its binaries stay in
+  # host-workspace/llama-bin-qwen4 (and the host-workspace/llama-bin symlink).
   llama:
-    image: rocm/dev-ubuntu-24.04:latest
+    build:
+      context: .
+      dockerfile: lemonade/Dockerfile
+    image: local-hermes/lemonade-superroc:local
     container_name: local-llama
     restart: unless-stopped
     devices:
@@ -33,50 +43,23 @@ services:
       - "44"                  # video
       - "990"                 # render
     volumes:
-      # GGUFs (models/qwen4/) + the built HIP llama-server (gitignored, host-workspace/*)
-      - ./host-workspace/inkling-models:/models
-      - ./host-workspace/llama-bin-qwen4:/llama   # Lemonade ROCm gfx1151 llama.cpp b1397 (build 12973); old Inkling build stays at host-workspace/llama-bin
+      # GGUFs (models/qwen4/), imported in place by Lemonade (extra_models_dir=/models)
+      - ./host-workspace/inkling-models:/models:ro
     ports:
       - "8001:8080"           # host-facing OpenAI-compatible API
     environment:
-      LD_LIBRARY_PATH: /llama   # prebuilt HIP libs sit beside llama-server in /llama
-    command:
-      - /llama/llama-server
-      - -m
-      - /models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
-      - --mmproj
-      - /models/qwen4/mmproj-BF16.gguf
-      - --alias
-      - qwen4-35b-a3b
-      - -ngl
-      - "999"
-      - --load-mode
-      - mmap
-      - --lazy-mode
-      - "on"
-      - -ot
-      - per_layer_token_embd=CPU
-      - --ctx-size
-      - "786432"        # 6 slots × 128K — one shared engine (user chats + subagents)
-      - --parallel
-      - "6"
-      - --cont-batching
-      - --jinja
-      - --temp
-      - "1.0"
-      - --top-p
-      - "0.95"
-      - --top-k
-      - "20"
-      - --min-p
-      - "0.0"
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8080"
+      LEMONADE_CTX_SIZE: "131072"
+      # Lemonade asks for MTP drafting (--spec-type draft-mtp) but no MTP file is
+      # present; the shim appends these args last and superroc keeps the last value.
+      SUPERROC_EXTRA_ARGS: "--speculative off"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - hermes-net
-
   hub:
     # Integrated navigation: one page linking every local web UI.
     image: nginx:alpine
