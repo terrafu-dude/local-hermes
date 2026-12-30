@@ -1,32 +1,31 @@
-# local-hermes — a fully local AI agent on AMD ROCm
+# local-hermes — local AI inference on AMD ROCm (engine only)
 #
-# EVERYTHING needed to deploy is in this file + the ./hermes build context.
+# Slimmed 2026-12-30: this stack now serves ONLY the inference engine.
+# The dockerized hermes agent, Open WebUI, the services hub and ComfyUI were
+# removed — the desktop Hermes install (~/.hermes) is the agent, and it talks
+# to this engine directly at http://localhost:8001/v1.
+#
 #   docker compose up -d
 # brings up:
-#   llama           -> Qwen4-35B-A3B (UD-IQ4_XS) + BF16 vision mmproj, served by
-#                      Lemonade Server with the Super Roc engine, OpenAI-compatible API, 128K ctx
-#   hermes-agent    -> the agent framework, pointed at that local engine
-#   openwebui       -> browser chat UI, pointed at the same engine
-# No cloud model provider, no API keys, no interactive setup wizard.
+#   llama -> Qwen4-35B-A3B (UD-IQ4_XS) + BF16 vision mmproj, served by
+#           Lemonade Server with the Super Roc engine, OpenAI-compatible API
+#           on :8080 -> host :8001, 128K context, 4 parallel slots.
 #
-# The Qwen4 GGUFs (models/qwen4/) + the prebuilt HIP llama-server are host bind-mounts from
-# host-workspace/ (gitignored; symlinked under /home/david/inkling-dspark).
-# Everything after is fully offline and runs on your Radeon GPU.
+# The Qwen4 GGUFs are host bind-mounts from host-workspace/ (gitignored;
+# symlinked under /home/david/inkling-dspark). Everything is offline and runs
+# on the Radeon GPU. No cloud model provider, no API keys, no setup wizard.
 #
-# Drive the agent over HTTP (local-only):  see scripts/smoke-api.sh
+# Rollback: the full stack (hermes agent, openwebui, hub, comfyui) is in git
+# history. The named volumes (hermes_data, comfyui_home, openwebui_data) were
+# left on disk — NOT pruned — so a restore only needs the old compose file.
 
 name: local-hermes
 
 services:
-  # ACTIVE engine: Qwen4-35B-A3B (UD-IQ4_XS) + BF16 vision mmproj, served by the
-  # Lemonade ROCm gfx1151 llama.cpp b1397 build, OpenAI-compatible API on :8080
-  # → published at :8001. 128K context/slot. No draft model (MTP not enabled yet).
-  # Previous engine: Inkling 2 Mini + DSpark on PR#32218 (0a9105d) — see git history.
   # ACTIVE engine: Qwen4-35B-A3B (UD-IQ4_XS, split GGUF) + BF16 vision mmproj, served by
   # Lemonade Server with the Super Roc engine (built from source, pinned d0b94426d1) in
   # Lemonade's llama.cpp ROCm slot through the Super Roc shim. OpenAI-compatible API on :8080
-  # -> published at :8001. 128K context. The service keeps the name "llama" so hermes and
-  # Open WebUI keep reaching it at http://llama:8080/v1.
+  # -> published at :8001. 128K context. The service keeps the name "llama" for history.
   # Rollback: the previous llama.cpp service is in git history; its binaries stay in
   # host-workspace/llama-bin-qwen4 (and the host-workspace/llama-bin symlink).
   llama:
@@ -67,144 +66,7 @@ services:
       start_period: 30s
     networks:
       - hermes-net
-  hub:
-    # Integrated navigation: one page linking every local web UI.
-    image: nginx:alpine
-    container_name: local-hub
-    restart: unless-stopped
-    volumes:
-      - ./services-hub:/usr/share/nginx/html:ro
-    ports:
-      - "8080:80"
-    networks:
-      - hermes-net
-
-  openwebui:
-    # Browser chat UI, pointed at the local llama (Qwen4) engine.
-    image: ghcr.io/open-webui/open-webui:main
-    container_name: local-openwebui
-    restart: unless-stopped
-    environment:
-      OPENAI_API_BASE_URL: http://llama:8080/v1
-      OPENAI_API_KEY: "none"
-      HF_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      - openwebui_data:/app/backend/data
-    ports:
-      - "3000:8080"
-    depends_on:
-      - llama
-    networks:
-      - hermes-net
-
-  hermes:
-    # Seeded image: config.yaml + .env baked in, so no `hermes setup` needed.
-    build:
-      context: ./hermes
-      dockerfile: Dockerfile
-    image: local-hermes/hermes:local
-    container_name: local-hermes-agent
-    restart: unless-stopped
-    # GPU compute passthrough (Radeon 8060S / gfx1151) so the agent can run
-    # and benchmark ROCm/HIP + Vulkan workloads (llama.blood AMD backend etc.).
-    # Same device/group pattern as the llama and comfyui services below.
-    devices:
-      - /dev/kfd
-      - /dev/dri
-    group_add:
-      - "44"                  # video
-      - "990"                 # render
-    # Drive the local agent two ways:
-    #   • CLI one-shot     docker compose exec hermes hermes chat -q "..."
-    #   • Web dashboard    http://localhost:9120  (user/pass below)
-    # The gateway runs as this container's foreground main process with the
-    # dashboard + OpenAI API enabled (HERMES_GATEWAY_NO_SUPERVISE keeps it out
-    # of the s6 supervisor loop — issue #42675), so Docker's restart policy
-    # revives it on crash instead of the built-in supervisor.
-    command: ["gateway", "run"]
-    environment:
-      # OpenAI-compatible API for the local agent (health + completions).
-      API_SERVER_ENABLED: "true"
-      API_SERVER_HOST: "0.0.0.0"
-      API_SERVER_KEY: ${API_SERVER_KEY:-local-demo-key}
-      # Web dashboard, available on host port 9120 (published 9120 -> 9119),
-      # deliberately NOT 9119 so it never collides with the host Hermes.
-      HERMES_DASHBOARD: "1"
-      HERMES_DASHBOARD_HOST: "0.0.0.0"
-      HERMES_DASHBOARD_BASIC_AUTH_USERNAME: ${DASHBOARD_USER:-local}
-      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${DASHBOARD_PASS:-local-demo-pass}
-      HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${DASHBOARD_SECRET:-local-dash-secret}
-      # Multiplexed s6-supervised root gateway: ONE gateway serves EVERY
-      # profile (the bots) — fixed-multiplex reconcile registers the slots at
-      # boot; bootstrap_state=running starts the root slot on first boot.
-      HERMES_GATEWAY_BOOTSTRAP_STATE: "running"
-      # Stable deployment token for token-mode clients (the Desktop app dials
-      # /api/ws with ?token=<this>, since the auto session token rotates on every
-      # gateway restart). Get it via: docker compose exec hermes sh -c 'echo $HERMES_DASHBOARD_SESSION_TOKEN'
-      HERMES_DASHBOARD_SESSION_TOKEN: ${DASHBOARD_SESSION_TOKEN:-autogenerated-local-id-removed}
-      HF_TOKEN: ${HF_TOKEN:-}      # for the agent's HuggingFace provider/models
-      # Local voice (faster-whisper STT / piper TTS) downloads its model into
-      # $HF_HOME. Point it at the writable, service-owned /opt/data volume so
-      # downloads persist across recreates and never fail on a non-writable $HOME.
-      HF_HOME: /opt/data/hf-cache
-    volumes:
-      # Named volume seeds from the baked /opt/data on first boot and persists
-      # sessions / skills / memory across container recreate.
-      - hermes_data:/opt/data
-      # Real files for the agent to work on (host viewable, agent-writable).
-      - ./host-workspace:/work
-    ports:
-      # Agent-control surfaces are host-loopback ONLY — the API server can
-      # dispatch unsandboxed host-user work, so it must not be reachable off this
-      # machine. Dashboard + VNC stay local too. (Open WebUI/hub remain 0.0.0.0.)
-      - "127.0.0.1:8642:8642"     # gateway OpenAI-compatible API / health
-      - "127.0.0.1:9120:9119"     # local web dashboard (distinct host port)
-      # Same dashboard on the Tailscale IP so Hermes Mobile can reach it
-      # tailnet-only (WireGuard-encrypted, never public). Needs tailscale0 up
-      # when the container starts; override via HERMES_TS_IP in .env if the
-      # tailnet IP ever changes.
-      - "${HERMES_TS_IP:-100.121.142.62}:9120:9119"
-      - "127.0.0.1:5901:5901"     # VNC desktop (Xfce)
-    depends_on:
-      - llama
-    networks:
-      - hermes-net
-
-  comfyui:
-    # Local text-to-image: ComfyUI built specifically for gfx1151 (Strix Halo).
-    # Recommended model FLUX.1-schnell (Apache-2.0). Web UI + API on :8188.
-    image: ignatberesnev/comfyui-gfx1151:v0.2
-    container_name: local-comfyui
-    restart: unless-stopped
-    # --disable-mmap: load weights once (no page-cache double count on unified memory).
-    # No --gpu-only (image default): let ComfyUI offload; jobs POST /free when done.
-    command: ["/bin/sh", "-c", "/opt/comfyui-gfx1151-utils/check-comfyui.sh && python3 /opt/ComfyUI/main.py --listen 0.0.0.0 --use-flash-attention --disable-mmap"]
-    mem_limit: 36g
-    devices:
-      - /dev/kfd:/dev/kfd
-      - /dev/dri:/dev/dri
-    group_add:
-      - "44"     # video
-      - "990"    # render
-    environment:
-      # Authenticate HF model downloads (from .env / HF_TOKEN) — avoids rate limits.
-      HF_TOKEN: ${HF_TOKEN:-}
-    volumes:
-      # Mounting at /opt/ComfyUI (root) is REQUIRED: the image copies its
-      # pre-cloned ComfyUI here on first boot, but only if the dir already
-      # exists (its cp target isn't auto-created — image quirk).
-      - comfyui_home:/opt/ComfyUI           # code + checkpoints/VAE/encoders + output
-      - ./host-workspace/gallery:/opt/ComfyUI/output   # generated images land here (host-visible)
-    ports:
-      - "127.0.0.1:8188:8188"     # ComfyUI web + /prompt API (localhost only; hermes uses http://comfyui:8188)
-    networks:
-      - hermes-net
 
 networks:
   hermes-net:
     driver: bridge
-
-volumes:
-  hermes_data:
-  comfyui_home:
-  openwebui_data:
