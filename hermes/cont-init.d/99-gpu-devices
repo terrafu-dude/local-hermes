@@ -1,0 +1,16 @@
+#!/bin/sh
+# 99-gpu-devices — grant the hermes user access to the AMD GPU device nodes.
+#
+# docker-compose passes /dev/kfd + /dev/dri through and adds GIDs 44/990
+# (video/render), but this image drops to hermes (PUID=1000) via s6-setuidgid,
+# which CLEARS supplementary groups — agent processes never carry the render
+# GID and get EACCES on both nodes. Fix the node ownership instead: chgrp
+# hermes + 660. Runs as root on every container start, before s6 services.
+set -eu
+for node in /dev/kfd /dev/dri/renderD128; do
+  if [ -e "$node" ]; then
+    chgrp hermes "$node"
+    chmod 660 "$node"
+  fi
+done
+exit 0

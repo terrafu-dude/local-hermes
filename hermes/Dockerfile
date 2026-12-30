@@ -56,8 +56,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update -qq && \
 # down — so we ship a known-good wrapper instead of deleting boot
 # reconciliation. It registers the s6 slots bots need and lets the gateway
 # run as the supervised multiplexed root slot (HERMES_GATEWAY_BOOTSTRAP_STATE).
-COPY cont-init.d/02-reconcile-profiles /etc/cont-init.d/02-reconcile-profiles
-RUN chmod +x /etc/cont-init.d/02-reconcile-profiles
+COPY cont-init.d/02-reconcile-profiles cont-init.d/99-gpu-devices /etc/cont-init.d/
+RUN chmod +x /etc/cont-init.d/02-reconcile-profiles /etc/cont-init.d/99-gpu-devices
 
 # ── Bake the VNC desktop into the /opt/data seed ─────────────────────
 # So a freshly-seeded hermes_data volume comes up with a ready screen and NO
