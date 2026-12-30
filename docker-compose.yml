@@ -105,6 +105,15 @@ services:
     image: local-hermes/hermes:local
     container_name: local-hermes-agent
     restart: unless-stopped
+    # GPU compute passthrough (Radeon 8060S / gfx1151) so the agent can run
+    # and benchmark ROCm/HIP + Vulkan workloads (llama.blood AMD backend etc.).
+    # Same device/group pattern as the llama and comfyui services below.
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - "44"                  # video
+      - "990"                 # render
     # Drive the local agent two ways:
     #   • CLI one-shot     docker compose exec hermes hermes chat -q "..."
     #   • Web dashboard    http://localhost:9120  (user/pass below)
@@ -150,6 +159,11 @@ services:
       # machine. Dashboard + VNC stay local too. (Open WebUI/hub remain 0.0.0.0.)
       - "127.0.0.1:8642:8642"     # gateway OpenAI-compatible API / health
       - "127.0.0.1:9120:9119"     # local web dashboard (distinct host port)
+      # Same dashboard on the Tailscale IP so Hermes Mobile can reach it
+      # tailnet-only (WireGuard-encrypted, never public). Needs tailscale0 up
+      # when the container starts; override via HERMES_TS_IP in .env if the
+      # tailnet IP ever changes.
+      - "${HERMES_TS_IP:-100.121.142.62}:9120:9119"
       - "127.0.0.1:5901:5901"     # VNC desktop (Xfce)
     depends_on:
       - llama
