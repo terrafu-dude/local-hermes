@@ -1,7 +1,7 @@
 # Lemonade Server + Super Roc (built from source at a pinned commit).
 # Stage 1 builds superroc for gfx1151 with the ROCm toolchain.
 FROM rocm/dev-ubuntu-24.04:latest AS superroc-build
-ARG SUPERROC_COMMIT=d0b94426d1d64c0cf45ad98ecc8527bf17b04669
+ARG SUPERROC_COMMIT=64f73087d83057fb1302c566519037255b5c7643
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential cmake ninja-build pkg-config git ca-certificates curl \
       libicu-dev libcurl4-openssl-dev libssl-dev libpng-dev libjpeg-dev libwebp-dev \
